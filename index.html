@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#17251d"><link rel="manifest" href="manifest.json"><title>Mobile Cut Pro</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f2;color:#18231c;font-family:system-ui,-apple-system,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}header{background:#17251d;color:white;padding:22px 18px 18px}header h1{margin:0;font-size:23px}header p{opacity:.75;margin:6px 0 0}.wrap{max-width:760px;margin:auto;padding:14px}.card{background:white;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 12px #0000000c}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{font-size:13px;font-weight:650}input,select{width:100%;margin-top:5px;padding:12px;border:1px solid #d6ddd7;border-radius:10px;font-size:16px;background:white}button{border:0;border-radius:12px;padding:13px 15px;font-weight:700;font-size:15px;background:#1f6845;color:white;width:100%;margin-top:12px}.secondary{background:#e8efe9;color:#163d2a}h2{font-size:18px;margin:4px 0 12px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 5px;border-bottom:1px solid #e8ece8}canvas{width:100%;height:auto;border:1px solid #e3e7e3;border-radius:10px}.note{font-size:12px;color:#66736a}.tabs{display:flex;gap:8px;overflow:auto}.tabs button{white-space:nowrap;width:auto;margin:0}.tag{display:inline-block;background:#e6f3eb;padding:4px 8px;border-radius:99px;font-size:12px}
+</style></head>
+<body><header><h1>🪚 Mobile Cut Pro</h1><p>Progetta · calcola · prepara il taglio</p></header><main class="wrap">
+<div class="card"><h2>Dimensioni carcassa (mm)</h2><div class="grid">
+<div><label>Larghezza</label><input id="w" type="number" value="1200"></div><div><label>Altezza</label><input id="h" type="number" value="2000"></div>
+<div><label>Profondità</label><input id="d" type="number" value="600"></div><div><label>Spessore pannello</label><input id="t" type="number" value="18"></div>
+<div><label>Fondo (spessore)</label><input id="b" type="number" value="8"></div><div><label>Ripiani interni</label><input id="s" type="number" min="0" value="3"></div>
+<div><label>Numero ante</label><input id="doors" type="number" min="0" value="2"></div><div><label>Numero cassetti</label><input id="drawers" type="number" min="0" value="0"></div>
+<div><label>Lastra larghezza</label><input id="sw" type="number" value="2800"></div><div><label>Lastra altezza</label><input id="sh" type="number" value="2070"></div>
+<div><label>Kerf lama (mm)</label><input id="kerf" type="number" value="3"></div><div><label>Fondo</label><select id="back"><option value="rear">Applicato dietro</option><option value="inside">Inserito (semplificato)</option></select></div>
+</div><button id="generate">Genera lista taglio</button></div>
+<div class="card" id="results" hidden><h2>Lista pezzi <span class="tag">quote in mm</span></h2><div id="list"></div><button class="secondary" id="copy">Copia lista</button><button class="secondary" id="print">Stampa / PDF</button></div>
+<div class="card" id="layout" hidden><h2>Schema pannelli (indicativo)</h2><div id="layouts"></div><p class="note">Disposizione semplificata a fasce, non ottimizzazione industriale. Verifica orientamento venatura, bordi e lavorazioni.</p></div>
+<div class="card"><h2>Installazione</h2><p class="note">Per installarla: pubblica questi file su un sito HTTPS (es. GitHub Pages), apri il sito in Safari e scegli Condividi → Aggiungi alla schermata Home.</p></div>
+</main>
+<script>
+let pieces=[];
+const $=id=>document.getElementById(id);
+function gen(){
+let W=+$('w').value,H=+$('h').value,D=+$('d').value,T=+$('t').value,B=+$('b').value,S=+$('s').value,doors=+$('doors').value,drawers=+$('drawers').value;
+if([W,H,D,T,B,S,doors,drawers].some(x=>!Number.isFinite(x)||x<0)||W<=2*T||H<=T||D<=B||T===0){alert('Controlla le dimensioni inserite.');return}
+let bodyD=$('back').value==='rear'?D-B:D, innerW=W-2*T;
+pieces=[{name:'Fianco',qty:2,a:H,c:bodyD,th:T},{name:'Top',qty:1,a:innerW,c:bodyD,th:T},{name:'Base',qty:1,a:innerW,c:bodyD,th:T}];
+if(S)pieces.push({name:'Ripiano',qty:S,a:innerW,c:bodyD,th:T});
+if(doors)pieces.push({name:'Anta (dimensioni indicative)',qty:doors,a:H-3,c:W/doors-2,th:T});
+if(drawers){let dw=innerW-40,dd=Math.min(bodyD-50,450),dh=150;pieces.push({name:'Frontale cassetto (indicativo)',qty:drawers,a:dh,c:dw,th:T},{name:'Fianco cassetto (indicativo)',qty:drawers*2,a:dd,c:dh-30,th:12},{name:'Traverso cassetto (indicativo)',qty:drawers*2,a:dw-40,c:dh-30,th:12},{name:'Fondo cassetto (indicativo)',qty:drawers,a:dw-40,c:dd-24,th:6})}
+pieces.push({name:'Pannello posteriore',qty:1,a:W,c:H,th:B});
+let html='<table><thead><tr><th>Elemento</th><th>Qtà</th><th>Misura 1</th><th>Misura 2</th><th>Sp.</th></tr></thead><tbody>';
+pieces.forEach(p=>html+=`<tr><td>${p.name}</td><td>${p.qty}</td><td>${p.a}</td><td>${p.c}</td><td>${p.th}</td></tr>`);html+='</tbody></table>';
+$('list').innerHTML=html;$('results').hidden=false;
+makeLayout();$('layout').hidden=false;
+}
+function makeLayout(){
+let groups={};pieces.forEach(p=>{if(!groups[p.th])groups[p.th]=[];for(let i=0;i<p.qty;i++)groups[p.th].push({name:p.name,w:p.a,h:p.c})});
+let html='',sw=+$('sw').value,sh=+$('sh').value,kerf=+$('kerf').value;
+for(let thick in groups){let items=groups[thick].sort((a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h));let sheets=[],sheet={rows:[],y:0};let row=null;
+items.forEach(p=>{let options=[p,{w:p.h,h:p.w,name:p.name}];let placed=false;for(let s of sheets.concat(sheet)){for(let r of s.rows){for(let q of options){if(q.w+kerf<=sw-r.x && q.h+kerf<=r.height){r.items.push({...q,x:r.x,y:r.y});r.x+=q.w+kerf;placed=true;break}}if(placed)break}if(placed)break}
+if(!placed){for(let q of options){if(q.w<=sw&&q.h<=sh-sheet.y){row={y:sheet.y,height:q.h,x:q.w+kerf,items:[{...q,x:0,y:sheet.y}]};sheet.rows.push(row);sheet.y+=q.h+kerf;placed=true;break}}if(!placed){sheets.push(sheet);sheet={rows:[],y:0};for(let q of options){if(q.w<=sw&&q.h<=sh){row={y:0,height:q.h,x:q.w+kerf,items:[{...q,x:0,y:0}]};sheet.rows=[row];sheet.y=q.h+kerf;placed=true;break}}}}});
+sheets.push(sheet);html+=`<h3>Spessore ${thick} mm · ${sheets.length} lastra/e stimata</h3>`;
+sheets.forEach((s,i)=>{html+=`<p class="note">Lastra ${i+1} (${sw} × ${sh} mm)</p><canvas width="${sw}" height="${sh}" data-sheet="${i}" data-thick="${thick}"></canvas>`});
+}
+$('layouts').innerHTML=html;
+document.querySelectorAll('canvas').forEach(canvas=>{let ctx=canvas.getContext('2d');ctx.fillStyle='#f7f9f7';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#7c9585';ctx.strokeRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#234d36';ctx.font='36px sans-serif';ctx.fillText('Layout schematico - verificare',40,70)});
+}
+$('generate').onclick=gen;
+$('copy').onclick=()=>navigator.clipboard?.writeText('LISTA TAGLIO\n'+pieces.map(p=>`${p.name} | ${p.qty} | ${p.a} x ${p.c} | sp ${p.th} mm`).join('\n')).then(()=>alert('Copiata')).catch(()=>alert('Copia non disponibile'));
+$('print').onclick=()=>window.print();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
